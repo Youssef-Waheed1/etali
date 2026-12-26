@@ -1,5 +1,5 @@
 import { Hono } from 'hono';
-import type { AppEnv, Ctx } from '../lib/supabase';
+import type { AppEnv, Ctx, Env } from '../lib/supabase';
 import { svc } from '../lib/supabase';
 import { guard } from '../lib/session';
 import { ApiError, ok } from '../lib/errors';
@@ -11,6 +11,15 @@ export const mediaRoutes = new Hono<AppEnv>();
 interface MediaItemReq {
   kind: MediaKind;
   id: string;
+}
+
+// رابط موقّع أو null لو الملف مش موجود في التخزين
+async function signOrNull(env: Env, key: string, expires: number): Promise<string | null> {
+  try {
+    return await presignGet(env, key, expires);
+  } catch {
+    return null;
+  }
 }
 
 // POST /api/media/sign
@@ -34,12 +43,13 @@ mediaRoutes.post('/sign', guard, async (c: Ctx) => {
   });
   if (canAccess !== true) throw new ApiError('NO_ACCESS');
 
+  const isStaff = actor.role === 'owner' || actor.role === 'admin';
   const { data: lesson } = await db
     .from('lessons')
     .select('id, video_key, poster_key, is_published')
     .eq('id', lessonId)
     .maybeSingle();
-  if (!lesson || !(lesson as { is_published: boolean }).is_published) throw new ApiError('NOT_FOUND');
+  if (!lesson || (!(lesson as { is_published: boolean }).is_published && !isStaff)) throw new ApiError('NOT_FOUND');
 
   const lessonRow = lesson as { video_key: string | null; poster_key: string | null };
 
@@ -66,10 +76,15 @@ mediaRoutes.post('/sign', guard, async (c: Ctx) => {
         missing.push({ kind, id: it.id });
         continue;
       }
+      const url = await signOrNull(c.env, lessonRow.video_key, 600);
+      if (!url) {
+        missing.push({ kind, id: it.id });
+        continue;
+      }
       signed.push({
         kind,
         id: it.id,
-        url: await presignGet(c.env, lessonRow.video_key, 600),
+        url,
         expires_at: new Date(Date.now() + 600 * 1000).toISOString(),
       });
       continue;
@@ -80,10 +95,15 @@ mediaRoutes.post('/sign', guard, async (c: Ctx) => {
         missing.push({ kind, id: it.id });
         continue;
       }
+      const url = await signOrNull(c.env, key, 3600);
+      if (!url) {
+        missing.push({ kind, id: it.id });
+        continue;
+      }
       signed.push({
         kind,
         id: it.id,
-        url: await presignGet(c.env, key, 3600),
+        url,
         expires_at: new Date(Date.now() + 3600 * 1000).toISOString(),
       });
       continue;
@@ -94,10 +114,15 @@ mediaRoutes.post('/sign', guard, async (c: Ctx) => {
         missing.push({ kind, id: it.id });
         continue;
       }
+      const url = await signOrNull(c.env, key, 3600);
+      if (!url) {
+        missing.push({ kind, id: it.id });
+        continue;
+      }
       signed.push({
         kind,
         id: it.id,
-        url: await presignGet(c.env, key, 3600),
+        url,
         expires_at: new Date(Date.now() + 3600 * 1000).toISOString(),
       });
       continue;
@@ -108,10 +133,15 @@ mediaRoutes.post('/sign', guard, async (c: Ctx) => {
         missing.push({ kind, id: it.id });
         continue;
       }
+      const url = await signOrNull(c.env, key, 3600);
+      if (!url) {
+        missing.push({ kind, id: it.id });
+        continue;
+      }
       signed.push({
         kind,
         id: it.id,
-        url: await presignGet(c.env, key, 3600),
+        url,
         expires_at: new Date(Date.now() + 3600 * 1000).toISOString(),
       });
       continue;
@@ -122,10 +152,15 @@ mediaRoutes.post('/sign', guard, async (c: Ctx) => {
         missing.push({ kind, id: it.id });
         continue;
       }
+      const url = await signOrNull(c.env, key, 3600);
+      if (!url) {
+        missing.push({ kind, id: it.id });
+        continue;
+      }
       signed.push({
         kind,
         id: it.id,
-        url: await presignGet(c.env, key, 3600),
+        url,
         expires_at: new Date(Date.now() + 3600 * 1000).toISOString(),
       });
       continue;

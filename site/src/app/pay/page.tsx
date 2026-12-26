@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
-import type { PaymentClaimResponse } from '@shared/api';
+import type { MeResponse, PaymentClaimResponse } from '@shared/api';
 
 interface Plan { id: string; name_ar: string; months: number; price_piastres: number; currency: string; }
 
@@ -21,17 +21,26 @@ export default function PayPage() {
   const [claim, setClaim] = useState<PaymentClaimResponse | null>(null);
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const [isStaff, setIsStaff] = useState(false);
+  const [loading, setLoading] = useState(true);
 
   useEffect(() => {
     (async () => {
       const { data: s } = await (await import('@/lib/supabase')).supabase.auth.getSession();
       if (!s.session) { router.push('/login/'); return; }
+      const meR = await api<MeResponse>('/api/me');
+      if (meR.ok && (meR.data.profile.role === 'owner' || meR.data.profile.role === 'admin')) {
+        setIsStaff(true);
+        setLoading(false);
+        return;
+      }
       const r = await api<{ instructions: typeof instructions; plans: Plan[] }>('/api/payments/instructions');
       if (r.ok) {
         setInstructions(r.data.instructions);
         setPlans(r.data.plans);
         if (r.data.plans.length) setSelected(r.data.plans[0].id);
       } else setErr(r.error.message_ar);
+      setLoading(false);
     })();
   }, [router]);
 
@@ -46,6 +55,23 @@ export default function PayPage() {
     setBusy(false);
     if (r.ok) setClaim(r.data);
     else setErr(r.error.message_ar);
+  }
+
+  if (loading) return <main className="container" style={{ maxWidth: 640, paddingTop: 24 }}><p>جارٍ التحميل...</p></main>;
+
+  if (isStaff) {
+    return (
+      <main className="container" style={{ maxWidth: 640, paddingTop: 24 }}>
+        <div className="card">
+          <h2>حسابك أدمن</h2>
+          <p>كل الدروس مفتوحة لك. مش محتاج اشتراك.</p>
+          <div className="row mt">
+            <a className="btn" href="/app/">الدروس</a>
+            <a className="btn secondary" href="/admin/">لوحة الأدمن</a>
+          </div>
+        </div>
+      </main>
+    );
   }
 
   return (

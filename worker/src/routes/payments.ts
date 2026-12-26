@@ -13,6 +13,9 @@ paymentRoutes.post('/claim', guard, async (c: Ctx) => {
   const body = (await c.req.json().catch(() => null)) as { plan_id?: unknown } | null;
   const planId = typeof body?.plan_id === 'string' ? body.plan_id : '';
   if (!planId) throw new ApiError('INVALID_INPUT');
+  if (actor.role === 'owner' || actor.role === 'admin') {
+    throw new ApiError('INVALID_INPUT', { message_ar: 'حسابك أدمن — كل الدروس مفتوحة ومش محتاج اشتراك.' });
+  }
 
   const db = svc(c);
   const { data, error } = await db.rpc('start_payment', { p_user: actor.userId, p_plan_id: planId });

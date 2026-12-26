@@ -6,7 +6,7 @@ import { supabase } from '@/lib/supabase';
 import { api } from '@/lib/api';
 import type { MeResponse } from '@shared/api';
 
-interface LessonRow { id: string; title_ar: string; is_free: boolean; trade_id: string; sort_order: number; }
+interface LessonRow { id: string; title_ar: string; is_free: boolean; is_published: boolean; trade_id: string; sort_order: number; }
 
 export default function AppPage() {
   const router = useRouter();
@@ -25,7 +25,7 @@ export default function AppPage() {
       setMe(r.data);
       const { data: ls } = await supabase
         .from('lessons')
-        .select('id, title_ar, is_free, trade_id, sort_order')
+        .select('id, title_ar, is_free, is_published, trade_id, sort_order')
         .order('sort_order', { ascending: true });
       setLessons((ls as LessonRow[]) ?? []);
     })();
@@ -57,6 +57,7 @@ export default function AppPage() {
     );
   }
 
+  const isStaff = me.profile.role === 'owner' || me.profile.role === 'admin';
   const subActive = me.subscription.active;
 
   return (
@@ -64,11 +65,18 @@ export default function AppPage() {
       <div className="card mb">
         <h2>مرحباً، {me.profile.name}</h2>
         <div className="row">
-          <span className="badge muted">اشتراك: {subActive ? 'فعال' : 'غير فعال'}</span>
-          {me.subscription.ends_at && <span className="badge muted">ينتهي: {new Date(me.subscription.ends_at).toLocaleDateString('ar')}</span>}
+          {isStaff
+            ? <span className="badge success">أدمن — كل الدروس مفتوحة</span>
+            : <span className="badge muted">اشتراك: {subActive ? 'فعال' : 'غير فعال'}</span>}
+          {!isStaff && me.subscription.ends_at && <span className="badge muted">ينتهي: {new Date(me.subscription.ends_at).toLocaleDateString('ar')}</span>}
           <span className="badge muted">الأجهزة: {me.devices_count}/{me.max_devices}</span>
         </div>
-        {!subActive && (
+        {isStaff && (
+          <div className="mt">
+            <a className="btn secondary" href="/admin/">لوحة الأدمن</a>
+          </div>
+        )}
+        {!subActive && !isStaff && (
           <div className="mt">
             <a className="btn" href="/pay/">اشترك الآن</a>
           </div>
@@ -78,13 +86,14 @@ export default function AppPage() {
       <h3>الدروس</h3>
       <div className="grid grid-2">
         {lessons.map((l) => {
-          const locked = !l.is_free && !subActive && !me.free_lessons_enabled;
+          const locked = !isStaff && !l.is_free && !subActive && !me.free_lessons_enabled;
           // free_lessons_enabled يتحكم في ظهور «مجاني» — عرض الدرس إذا كان منشورًا (RLS يفلتر)
           return (
             <div key={l.id} className="card">
               <h4>{l.title_ar}</h4>
               <div className="row">
                 {l.is_free && <span className="badge success">مجاني</span>}
+                {isStaff && !l.is_published && <span className="badge muted">مسودة</span>}
                 {locked && <span className="badge muted">مقفل</span>}
               </div>
               <div className="mt">
