@@ -24,6 +24,7 @@ export default function LoginPage() {
   const [err, setErr] = useState('');
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
+  const [showPw, setShowPw] = useState(false);
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -73,11 +74,22 @@ export default function LoginPage() {
       <div className="card">
         <h2>تسجيل الدخول</h2>
         {info && <p className="success-text">{info}</p>}
-        <form onSubmit={submit} className="grid" style={{ gap: 12 }}>
-          <input className="input" type="email" placeholder="البريد" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          <input className="input" type="password" placeholder="الباسورد" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
-          {err && <p className="error">{err}</p>}
-          <button className="btn" disabled={busy}>{busy ? '...' : 'دخول'}</button>
+        <form onSubmit={submit} className="grid" style={{ gap: 14 }}>
+          <div className="field">
+            <label htmlFor="login-email">الإيميل</label>
+            <input id="login-email" className="input" type="email" inputMode="email" dir="ltr" autoCapitalize="none" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </div>
+          <div className="field">
+            <label htmlFor="login-pw">الباسورد</label>
+            <div className="pw-wrap">
+              <input id="login-pw" className="input" type={showPw ? 'text' : 'password'} dir="ltr" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+              <button type="button" className="pw-toggle" onClick={() => setShowPw((v) => !v)}>
+                {showPw ? 'إخفاء' : 'إظهار'}
+              </button>
+            </div>
+          </div>
+          {err && <p className="error" role="alert">{err}</p>}
+          <button className="btn" disabled={busy}>{busy ? 'جاري الدخول...' : 'دخول'}</button>
         </form>
         <p className="mt center"><a href="/forgot-password/">نسيت الباسورد؟</a></p>
         <p className="center"><a href="/register/">إنشاء حساب جديد</a></p>

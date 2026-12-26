@@ -4,12 +4,13 @@ import { PageFooter } from '@/components/AppNav';
 export default function Home() {
   return (
     <main className="container" style={{ paddingTop: 40, paddingBottom: 60 }}>
-      <section className="card center" style={{ padding: 40 }}>
+      <section className="card center hero-card">
         <h1>إيطالي</h1>
         <p style={{ fontSize: 18, color: 'var(--muted)' }}>
           تعلّم الإيطالية العملية للحرفيين — بادئًا بالنجارة. 18 درس في 9 أسابيع، كل درس موقف واحد من الورشة.
         </p>
-        <div className="row center" style={{ justifyContent: 'center', marginTop: 20 }}>
+        <p className="success-text">جرّب أول درس مجاني من غير ما تدفع.</p>
+        <div className="row hero-actions">
           <Link href="/login/" className="btn">تسجيل الدخول</Link>
           <Link href="/register/" className="btn secondary">إنشاء حساب</Link>
         </div>

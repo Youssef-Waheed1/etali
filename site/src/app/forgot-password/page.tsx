@@ -29,11 +29,14 @@ export default function ForgotPasswordPage() {
       <div className="card">
         <h2>نسيت الباسورد</h2>
         <p>اكتب إيميلك وهنبعتلك لينك تغيّر منه الباسورد.</p>
-        <form onSubmit={submit} className="grid" style={{ gap: 12 }}>
-          <input className="input" type="email" placeholder="البريد" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
-          {err && <p className="error">{err}</p>}
-          {msg && <p className="success-text">{msg}</p>}
-          <button className="btn" disabled={busy}>{busy ? '...' : 'ابعت لينك التغيير'}</button>
+        <form onSubmit={submit} className="grid" style={{ gap: 14 }}>
+          <div className="field">
+            <label htmlFor="fp-email">الإيميل اللي سجلت بيه</label>
+            <input id="fp-email" className="input" type="email" inputMode="email" dir="ltr" autoCapitalize="none" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
+          </div>
+          {err && <p className="error" role="alert">{err}</p>}
+          {msg && <p className="success-text" role="status">{msg}</p>}
+          <button className="btn" disabled={busy}>{busy ? 'جاري الإرسال...' : 'ابعت لينك التغيير'}</button>
         </form>
         <p className="mt center"><a href="/login/">رجوع لتسجيل الدخول</a></p>
       </div>

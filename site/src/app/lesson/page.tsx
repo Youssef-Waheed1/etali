@@ -197,10 +197,11 @@ function LessonInner() {
         )}
       </div>
 
-      <div className="row mt" style={{ justifyContent: 'center' }}>
-        {(['video', 'phrases', 'cards', 'quiz'] as const).map((s) => (
-          <button key={s} className={`btn ${step === s ? '' : 'secondary'}`} style={{ padding: '8px 12px', fontSize: 14 }} onClick={() => saveProgress(s)}>
-            {s === 'video' ? 'فيديو' : s === 'phrases' ? 'عبارات' : s === 'cards' ? 'كروت' : 'اختبار'}
+      <div className="step-tabs">
+        {(['video', 'phrases', 'cards', 'quiz'] as const).map((s, i) => (
+          <button key={s} className={`btn step-tab ${step === s ? '' : 'secondary'}`} aria-current={step === s ? 'step' : undefined} onClick={() => saveProgress(s)}>
+            <span className="num">خطوة {i + 1}</span>
+            <span>{s === 'video' ? 'الفيديو' : s === 'phrases' ? 'العبارات' : s === 'cards' ? 'الكروت' : 'الاختبار'}</span>
           </button>
         ))}
       </div>

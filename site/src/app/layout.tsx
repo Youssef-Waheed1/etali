@@ -1,9 +1,15 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import '../styles/globals.css';
 
 const SITE_URL = 'https://etali.etali-eg.workers.dev';
 const TITLE = 'إيطالي — تعلّم الإيطالية للحرفيين';
 const DESCRIPTION = 'كورس إيطالية عملية للحرفيين — بادئًا بالنجارة. 18 درس في 9 أسابيع، كل درس موقف واحد من الورشة: فيديو قصير، عبارات، كروت مراجعة، واختبار.';
+
+export const viewport: Viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  themeColor: '#E9D8C4',
+};
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),

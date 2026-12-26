@@ -59,12 +59,18 @@ export default function ResetPasswordPage() {
           </div>
         )}
         {ready && hasSession && (
-          <form onSubmit={submit} className="grid" style={{ gap: 12 }}>
-            <input className="input" type="password" placeholder="الباسورد الجديد (8 أحرف على الأقل)" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required minLength={8} />
-            <input className="input" type="password" placeholder="تأكيد الباسورد" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required minLength={8} />
-            {err && <p className="error">{err}</p>}
-            {msg && <p className="success-text">{msg}</p>}
-            <button className="btn" disabled={busy}>{busy ? '...' : 'حفظ الباسورد الجديد'}</button>
+          <form onSubmit={submit} className="grid" style={{ gap: 14 }}>
+            <div className="field">
+              <label htmlFor="rp-pw">الباسورد الجديد (8 حروف على الأقل)</label>
+              <input id="rp-pw" className="input" type="password" dir="ltr" autoComplete="new-password" value={pw} onChange={(e) => setPw(e.target.value)} required minLength={8} />
+            </div>
+            <div className="field">
+              <label htmlFor="rp-pw2">أعد كتابة الباسورد</label>
+              <input id="rp-pw2" className="input" type="password" dir="ltr" autoComplete="new-password" value={pw2} onChange={(e) => setPw2(e.target.value)} required minLength={8} />
+            </div>
+            {err && <p className="error" role="alert">{err}</p>}
+            {msg && <p className="success-text" role="status">{msg}</p>}
+            <button className="btn" disabled={busy}>{busy ? 'جاري الحفظ...' : 'حفظ الباسورد الجديد'}</button>
           </form>
         )}
         <p className="mt center"><a href="/login/">رجوع لتسجيل الدخول</a></p>
