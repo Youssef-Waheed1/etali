@@ -1,0 +1,42 @@
+{
+  "id": "carp-01",
+  "trade_id": "carpentry",
+  "slug": "primo-giorno",
+  "title_ar": "اليوم الأول في الورشة",
+  "title_it": "Il primo giorno in falegnameria",
+  "situation_ar": "وصولك إلى الورشة الإيطالية والتعارف مع الفريق.",
+  "reviewed_by": null,
+  "reviewed_at": null,
+  "phrases": [
+    { "id": "carp-01-p1", "position": 1, "text_it": "Buongiorno, sono il nuovo falegname.", "text_ar": "صباح الخير، أنا النجار الجديد.", "pronunciation_ar": "بونجورنو، سونو إل نووفو فالنيامه", "note_ar": "تحية + تقديم", "audio_key": "carpentry/carp-01/audio/p1.mp3", "start_sec": 2.0 },
+    { "id": "carp-01-p2", "position": 2, "text_it": "Dove posso lasciare i miei attrezzi?", "text_ar": "أين أضع أدواتي؟", "pronunciation_ar": "دوڤه پوسو لاشاري إ ميِي أترتسي", "note_ar": "سؤال مكان", "audio_key": "carpentry/carp-01/audio/p2.mp3", "start_sec": 8.5 },
+    { "id": "carp-01-p3", "position": 3, "text_it": "Mi dai una mano con questo taglio?", "text_ar": "تساعدني في هذا القطع؟", "pronunciation_ar": "مي داي أونا مانو كون كوستو تالّو", "note_ar": "طلب مساعدة", "audio_key": "carpentry/carp-01/audio/p3.mp3", "start_sec": 15.0 },
+    { "id": "carp-01-p4", "position": 4, "text_it": "Quanto tempo ci vuole?", "text_ar": "كم من الوقت يلزم؟", "pronunciation_ar": "كوانتو تيمبو تشي ڤوُله", "note_ar": "سؤال وقت", "audio_key": "carpentry/carp-01/audio/p4.mp3", "start_sec": 21.0 },
+    { "id": "carp-01-p5", "position": 5, "text_it": "Perfetto, grazie mille.", "text_ar": "ممتاز، شكرًا جزيلًا.", "pronunciation_ar": "پرفتو، گراتسيه ميلّه", "note_ar": "رد شكر", "audio_key": "carpentry/carp-01/audio/p5.mp3", "start_sec": 27.0 },
+    { "id": "carp-01-p6", "position": 6, "text_it": "Ci vediamo domani.", "text_ar": "أراكم غدًا.", "pronunciation_ar": "تشي ڤديامو دوماني", "note_ar": "وداع", "audio_key": "carpentry/carp-01/audio/p6.mp3", "start_sec": 33.0 }
+  ],
+  "cards": [
+    { "id": "carp-01-c01", "position": 1, "front_it": "Buongiorno", "back_ar": "صباح الخير", "image_key": "carpentry/carp-01/cards/c01.png", "audio_key": "carpentry/carp-01/audio/c01.mp3" },
+    { "id": "carp-01-c02", "position": 2, "front_it": "Grazie", "back_ar": "شكرًا", "image_key": "carpentry/carp-01/cards/c02.png", "audio_key": "carpentry/carp-01/audio/c02.mp3" },
+    { "id": "carp-01-c03", "position": 3, "front_it": "Attrezzi", "back_ar": "أدوات", "image_key": "carpentry/carp-01/cards/c03.png", "audio_key": "carpentry/carp-01/audio/c03.mp3" },
+    { "id": "carp-01-c04", "position": 4, "front_it": "Taglio", "back_ar": "قطع", "image_key": "carpentry/carp-01/cards/c04.png", "audio_key": "carpentry/carp-01/audio/c04.mp3" },
+    { "id": "carp-01-c05", "position": 5, "front_it": "Mano", "back_ar": "يد/مساعدة", "image_key": "carpentry/carp-01/cards/c05.png", "audio_key": "carpentry/carp-01/audio/c05.mp3" },
+    { "id": "carp-01-c06", "position": 6, "front_it": "Tempo", "back_ar": "وقت", "image_key": "carpentry/carp-01/cards/c06.png", "audio_key": "carpentry/carp-01/audio/c06.mp3" },
+    { "id": "carp-01-c07", "position": 7, "front_it": "Perfetto", "back_ar": "ممتاز", "image_key": "carpentry/carp-01/cards/c07.png", "audio_key": "carpentry/carp-01/audio/c07.mp3" },
+    { "id": "carp-01-c08", "position": 8, "front_it": "Domani", "back_ar": "غدًا", "image_key": "carpentry/carp-01/cards/c08.png", "audio_key": "carpentry/carp-01/audio/c08.mp3" },
+    { "id": "carp-01-c09", "position": 9, "front_it": "Nuovo", "back_ar": "جديد", "image_key": "carpentry/carp-01/cards/c09.png", "audio_key": "carpentry/carp-01/audio/c09.mp3" },
+    { "id": "carp-01-c10", "position": 10, "front_it": "Lasciare", "back_ar": "أضع/أترك", "image_key": "carpentry/carp-01/cards/c10.png", "audio_key": "carpentry/carp-01/audio/c10.mp3" },
+    { "id": "carp-01-c11", "position": 11, "front_it": "Aiuto", "back_ar": "مساعدة", "image_key": "carpentry/carp-01/cards/c11.png", "audio_key": "carpentry/carp-01/audio/c11.mp3" },
+    { "id": "carp-01-c12", "position": 12, "front_it": "Vedere", "back_ar": "أرى", "image_key": "carpentry/carp-01/cards/c12.png", "audio_key": "carpentry/carp-01/audio/c12.mp3" }
+  ],
+  "quiz": [
+    { "id": "carp-01-q01", "position": 1, "kind": "meaning", "question_ar": "ماذا تعني «Buongiorno»؟", "explanation_ar": "تحية صباحية.", "audio_key": null, "options": ["صباح الخير", "مساء الخير", "وداع", "شكرًا"], "answer": 0 },
+    { "id": "carp-01-q02", "position": 2, "kind": "meaning", "question_ar": "ماذا تعني «Attrezzi»؟", "explanation_ar": "أدوات العمل.", "audio_key": null, "options": ["أدوات", "خشب", "مقاييس", "مسامير"], "answer": 0 },
+    { "id": "carp-01-q03", "position": 3, "kind": "say", "question_ar": "كيف تطلب مساعدة في القطع؟", "explanation_ar": "Mi dai una mano con questo taglio?", "audio_key": "carpentry/carp-01/audio/q03.mp3", "options": ["Mi dai una mano con questo taglio?", "Quanto tempo ci vuole?", "Ci vediamo domani.", "Perfetto, grazie mille."], "answer": 0 },
+    { "id": "carp-01-q04", "position": 4, "kind": "scene", "question_ar": "أنت وصلت للورشة. ماذا تقول أولًا؟", "explanation_ar": "Buongiorno, sono il nuovo falegname.", "audio_key": null, "options": ["Buongiorno, sono il nuovo falegname.", "Ci vediamo domani.", "Perfetto, grazie mille.", "Quanto tempo ci vuole?"], "answer": 0 },
+    { "id": "carp-01-q05", "position": 5, "kind": "listen", "question_ar": "استمع: ماذا طُلب؟", "explanation_ar": "طلب مساعدة في القطع.", "audio_key": "carpentry/carp-01/audio/q05.mp3", "options": ["مساعدة في القطع", "وقت العمل", "مكان الأدوات", "وداع"], "answer": 0 },
+    { "id": "carp-01-q06", "position": 6, "kind": "meaning", "question_ar": "ماذا تعني «Domani»؟", "explanation_ar": "غدًا.", "audio_key": null, "options": ["غدًا", "اليوم", "أمس", "الآن"], "answer": 0 },
+    { "id": "carp-01-q07", "position": 7, "kind": "say", "question_ar": "كيف تسأل عن الوقت اللازم؟", "explanation_ar": "Quanto tempo ci vuole?", "audio_key": null, "options": ["Quanto tempo ci vuole?", "Dove posso lasciare i miei attrezzi?", "Mi dai una mano con questo taglio?", "Perfetto, grazie mille."], "answer": 0 },
+    { "id": "carp-01-q08", "position": 8, "kind": "meaning", "question_ar": "ماذا تعني «Perfetto»؟", "explanation_ar": "ممتاز.", "audio_key": null, "options": ["ممتاز", "سيء", "بطيء", "خطير"], "answer": 0 }
+  ]
+}

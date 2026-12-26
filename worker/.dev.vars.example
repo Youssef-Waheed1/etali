@@ -1,0 +1,9 @@
+# انسخ الملف ده إلى .dev.vars واملأ القيم (الأسرار لا ترفع لـ git)
+# التخزين على Supabase Storage (باكت خاص course-media وباكت عام course-public).
+SUPABASE_URL=https://YOUR-PROJECT.supabase.co
+SUPABASE_SERVICE_ROLE_KEY=service-role-key
+MEDIA_BUCKET=course-media
+PUBLIC_MEDIA_BUCKET=course-public
+PUBLIC_MEDIA_HOST=https://YOUR-PROJECT.supabase.co/storage/v1/object/public/course-public
+SESSION_PEPPER=long-random-string-32-chars-min
+OWNER_EMAIL=owner@example.com
