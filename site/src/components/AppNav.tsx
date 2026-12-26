@@ -10,7 +10,7 @@ export function AppNav({ isStaff, active }: { isStaff?: boolean; active?: Tab })
     { href: '/pay/', label: 'الاشتراك', key: 'pay' },
     { href: '/devices/', label: 'الأجهزة', key: 'devices' },
   ];
-  if (isStaff) items.push({ href: '/admin/', label: 'لوحة الأدمن', key: 'admin' });
+  if (isStaff) items.push({ href: '/admin/', label: 'إدارة الكورس', key: 'admin' });
 
   return (
     <nav className="topnav">

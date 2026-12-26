@@ -7,6 +7,7 @@ import { api } from '@/lib/api';
 import { authErrorAr } from '@/lib/auth';
 import { deviceLabelFromUA } from '@/lib/device';
 import { PageFooter } from '@/components/AppNav';
+import { WhatsAppAuth } from '@/components/WhatsAppAuth';
 
 function clientKey(): string {
   let k = localStorage.getItem('client_key');
@@ -25,6 +26,7 @@ export default function LoginPage() {
   const [info, setInfo] = useState('');
   const [busy, setBusy] = useState(false);
   const [showPw, setShowPw] = useState(false);
+  const [tab, setTab] = useState<'email' | 'whatsapp'>('email');
 
   useEffect(() => {
     const q = new URLSearchParams(window.location.search);
@@ -74,6 +76,13 @@ export default function LoginPage() {
       <div className="card">
         <h2>تسجيل الدخول</h2>
         {info && <p className="success-text">{info}</p>}
+        <div className="row" style={{ marginBottom: 16, gap: 8 }}>
+          <button type="button" className={`btn ${tab === 'email' ? '' : 'secondary'}`} style={{ padding: '8px 14px', fontSize: 14 }} onClick={() => setTab('email')}>بالإيميل</button>
+          <button type="button" className={`btn ${tab === 'whatsapp' ? '' : 'secondary'}`} style={{ padding: '8px 14px', fontSize: 14 }} onClick={() => setTab('whatsapp')}>بالواتساب</button>
+        </div>
+        {tab === 'whatsapp' ? (
+          <WhatsAppAuth mode="login" />
+        ) : (
         <form onSubmit={submit} className="grid" style={{ gap: 14 }}>
           <div className="field">
             <label htmlFor="login-email">الإيميل</label>
@@ -91,6 +100,7 @@ export default function LoginPage() {
           {err && <p className="error" role="alert">{err}</p>}
           <button className="btn" disabled={busy}>{busy ? 'جاري الدخول...' : 'دخول'}</button>
         </form>
+        )}
         <p className="mt center"><a href="/forgot-password/">نسيت الباسورد؟</a></p>
         <p className="center"><a href="/register/">إنشاء حساب جديد</a></p>
         <p className="center"><a href="/">الصفحة الرئيسية</a></p>

@@ -32,6 +32,7 @@ export default function AdminPage() {
   const [students, setStudents] = useState<Student[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
+  const [settingsDraft, setSettingsDraft] = useState<Record<string, unknown> | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [msg, setMsg] = useState('');
   const [msgErr, setMsgErr] = useState('');
@@ -62,7 +63,7 @@ export default function AdminPage() {
   async function loadOverview() { const r = await api<Record<string, number>>('/api/admin/overview'); if (r.ok) setOverview(r.data); }
   async function loadStudents() { const r = await api<{ students: Student[] }>('/api/admin/students'); if (r.ok) setStudents(r.data.students); }
   async function loadPayments() { const r = await api<{ payments: Payment[] }>('/api/admin/payments?status=pending'); if (r.ok) setPayments(r.data.payments); }
-  async function loadSettings() { const r = await api<{ settings: Record<string, unknown>; plans: Plan[] }>('/api/admin/settings'); if (r.ok) { setSettings(r.data.settings); setPlans(r.data.plans); } }
+  async function loadSettings() { const r = await api<{ settings: Record<string, unknown>; plans: Plan[] }>('/api/admin/settings'); if (r.ok) { setSettings(r.data.settings); setSettingsDraft({ ...r.data.settings }); setPlans(r.data.plans); } }
 
   useEffect(() => {
     if (!me) return;
@@ -168,7 +169,7 @@ export default function AdminPage() {
   return (
     <main className="container" style={{ paddingTop: 24, paddingBottom: 60 }}>
       <AppNav isStaff active="admin" />
-      <h2>لوحة الأدمن</h2>
+      <h2>إدارة الكورس</h2>
       {msg && <p className="success-text">{msg}</p>}
       {msgErr && <p className="error">{msgErr}</p>}
       <div className="row mt mb">
@@ -248,29 +249,36 @@ export default function AdminPage() {
 
       {tab === 'account' && <AccountTab />}
 
-      {tab === 'settings' && settings && (
+      {tab === 'settings' && settingsDraft && (
         <div className="card">
           <h3>الإعدادات</h3>
           <label style={{ display: 'flex', gap: 8, alignItems: 'center', marginBottom: 12 }}>
-            <input type="checkbox" checked={Boolean(settings.free_lessons_enabled)} onChange={(e) => saveSettings({ free_lessons_enabled: e.target.checked })} />
+            <input type="checkbox" checked={Boolean(settingsDraft.free_lessons_enabled)} onChange={(e) => setSettingsDraft((d) => (d ? { ...d, free_lessons_enabled: e.target.checked } : d))} />
             تفعيل الدروس المجانية
           </label>
           <div className="mb">
             <label>أقصى عدد أجهزة</label>
-            <input className="input" type="number" min={1} max={10} defaultValue={Number(settings.max_devices)} onBlur={(e) => saveSettings({ max_devices: Number(e.target.value) })} />
+            <input className="input" type="number" min={1} max={10} value={Number(settingsDraft.max_devices ?? 2)} onChange={(e) => setSettingsDraft((d) => (d ? { ...d, max_devices: Number(e.target.value) } : d))} />
           </div>
           <div className="mb">
             <label>InstaPay handle</label>
-            <input className="input" defaultValue={String(settings.instapay_handle ?? '')} onBlur={(e) => saveSettings({ instapay_handle: e.target.value })} />
+            <input className="input" value={String(settingsDraft.instapay_handle ?? '')} onChange={(e) => setSettingsDraft((d) => (d ? { ...d, instapay_handle: e.target.value } : d))} />
           </div>
           <div className="mb">
             <label>InstaPay name</label>
-            <input className="input" defaultValue={String(settings.instapay_name ?? '')} onBlur={(e) => saveSettings({ instapay_name: e.target.value })} />
+            <input className="input" value={String(settingsDraft.instapay_name ?? '')} onChange={(e) => setSettingsDraft((d) => (d ? { ...d, instapay_name: e.target.value } : d))} />
           </div>
           <div className="mb">
             <label>WhatsApp support (رقم بالكود الدولي بدون +، مثال: 2010...)</label>
-            <input className="input" defaultValue={String(settings.whatsapp_support ?? '')} onBlur={(e) => saveSettings({ whatsapp_support: e.target.value })} />
+            <input className="input" value={String(settingsDraft.whatsapp_support ?? '')} onChange={(e) => setSettingsDraft((d) => (d ? { ...d, whatsapp_support: e.target.value } : d))} />
           </div>
+          <button className="btn mt" onClick={() => saveSettings({
+            free_lessons_enabled: settingsDraft.free_lessons_enabled,
+            max_devices: Number(settingsDraft.max_devices),
+            instapay_handle: String(settingsDraft.instapay_handle ?? ''),
+            instapay_name: String(settingsDraft.instapay_name ?? ''),
+            whatsapp_support: String(settingsDraft.whatsapp_support ?? ''),
+          })}>حفظ الإعدادات</button>
 
           <h4>الخطط</h4>
           <div className="grid" style={{ gap: 12 }}>

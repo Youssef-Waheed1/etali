@@ -14,9 +14,10 @@ function money(amount: number, currency: string) {
   return `${value} ${label}`;
 }
 
-function waLink(phone: string): string {
+function waLink(phone: string, text?: string): string {
   const digits = phone.replace(/[^0-9]/g, '');
-  return `https://wa.me/${digits}`;
+  const base = `https://wa.me/${digits}`;
+  return text ? `${base}?text=${encodeURIComponent(text)}` : base;
 }
 
 export default function PayPage() {
@@ -145,11 +146,24 @@ export default function PayPage() {
           <p>الاسم: <strong>{claim.instructions.instapay_name}</strong></p>
           <p>أدخل في «المرجع/ملاحظة» الكود: <strong>{claim.payment.code}</strong></p>
           <p style={{ color: 'var(--muted)', fontSize: 13 }}>الكود فريد لحسابك. بعد التحويل، الأدمن سيؤكد الدفع وتظهر حالة الاشتراك هنا.</p>
+          <div className="card mb" style={{ background: '#F4EBE0' }}>
+            <strong>أرسل إثبات التحويل:</strong>
+            <p style={{ marginTop: 6, fontSize: 14 }}>1. حوّل المبلغ بالكود أعلاه.</p>
+            <p style={{ fontSize: 14 }}>2. صوّر التحويل (screenshot).</p>
+            <p style={{ fontSize: 14 }}>3. أرسل الصورة على واتساب مع الكود.</p>
+          </div>
           {claim.instructions.whatsapp_support && (
             <p>
-              دعم واتساب:{' '}
-              <a href={waLink(claim.instructions.whatsapp_support)} target="_blank" rel="noreferrer">
-                راسلنا على واتساب
+              <a
+                className="btn"
+                href={waLink(
+                  claim.instructions.whatsapp_support,
+                  `سلام، حولت ${money(claim.payment.amount_piastres, claim.payment.currency)} — كود: ${claim.payment.code}. أرفقت صورة التحويل.`
+                )}
+                target="_blank"
+                rel="noreferrer"
+              >
+                📸 أرسل صورة التحويل على واتساب
               </a>
             </p>
           )}

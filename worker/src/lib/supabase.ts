@@ -9,6 +9,7 @@ export interface Env {
   PUBLIC_MEDIA_HOST: string;
   SESSION_PEPPER: string;
   OWNER_EMAIL?: string;
+  AUTHEVO_API_KEY?: string;
   ASSETS: Fetcher;
 }
 

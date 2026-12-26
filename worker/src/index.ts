@@ -11,6 +11,7 @@ import { mediaRoutes } from './routes/media';
 import { quizRoutes } from './routes/quiz';
 import { paymentRoutes } from './routes/payments';
 import { adminRoutes } from './routes/admin';
+import { whatsappAuthRoutes } from './routes/whatsappAuth';
 
 const app = new Hono<AppEnv>();
 
@@ -37,6 +38,7 @@ app.get('/api/public/config', async (c) => {
 
 // مسارات عامة (guard داخل المسار)
 app.route('/api/session', sessionRoutes);
+app.route('/api/auth/whatsapp', whatsappAuthRoutes);
 
 // مسارات محمية
 app.use('/api/devices/*', guard);

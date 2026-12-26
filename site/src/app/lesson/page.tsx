@@ -28,6 +28,7 @@ function LessonInner() {
   const [quizResult, setQuizResult] = useState<QuizSubmitResponse | null>(null);
   const [step, setStep] = useState<'video' | 'phrases' | 'cards' | 'quiz'>('video');
   const [err, setErr] = useState('');
+  const [soundErr, setSoundErr] = useState('');
   const [blurred, setBlurred] = useState(false);
   const [isStaff, setIsStaff] = useState(false);
   const [userId, setUserId] = useState('');
@@ -101,11 +102,18 @@ function LessonInner() {
   }
 
   function playPhrase(ph: Phrase) {
+    setSoundErr('');
     const url = mediaUrl('phrase_audio', ph.id);
-    if (url) new Audio(url).play().catch(() => {});
+    if (url) {
+      const a = new Audio(url);
+      a.play().catch(() => setSoundErr('مشكلة في تشغيل الصوت. جرب تاني.'));
+    } else {
+      setSoundErr('الصوت مش متاح دلوقتي.');
+    }
+    // نقل المشهد إلى لحظة العبارة (بدون تشغيل الفيديو تلقائيًا عشان لا يتداخل الصوت)
     if (videoRef.current) {
+      videoRef.current.pause();
       videoRef.current.currentTime = Number(ph.start_sec) || 0;
-      videoRef.current.play().catch(() => {});
     }
   }
 
@@ -184,6 +192,7 @@ function LessonInner() {
             poster={media?.poster_url ?? undefined}
             controls
             playsInline
+            preload="metadata"
             style={{ width: '100%', borderRadius: 12, background: '#000' }}
             onEnded={() => saveProgress('video')}
           />
@@ -209,22 +218,24 @@ function LessonInner() {
       {step === 'phrases' && (
         <section className="mt">
           <h3>العبارات</h3>
+          {soundErr && <p className="error" role="alert">{soundErr}</p>}
           {phrases.length === 0 && <p>مفيش عبارات لسه.</p>}
           <div className="grid" style={{ gap: 10 }}>
             {phrases.map((ph) => (
-              <div key={ph.id} className="card" style={{ padding: 14, cursor: 'pointer' }} onClick={() => playPhrase(ph)}>
+              <div key={ph.id} className="card" style={{ padding: 14 }}>
                 <div style={{ fontWeight: 700, fontSize: 18 }}>{ph.text_it}</div>
                 <div>{ph.text_ar}</div>
                 <div style={{ fontSize: 13, color: 'var(--muted)' }}>{ph.pronunciation_ar}</div>
                 {ph.note_ar && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{ph.note_ar}</div>}
-                {mediaUrl('phrase_audio', ph.id) && (
-                  <audio
-                    src={mediaUrl('phrase_audio', ph.id)!}
-                    controls
-                    style={{ width: '100%', marginTop: 6 }}
-                    onClick={(e) => e.stopPropagation()}
-                  />
-                )}
+                <button
+                  type="button"
+                  className="btn secondary mt"
+                  style={{ padding: '8px 14px', fontSize: 14, minHeight: 44 }}
+                  aria-label={`اسمع العبارة: ${ph.text_it}`}
+                  onClick={() => playPhrase(ph)}
+                >
+                  🔊 اسمع العبارة
+                </button>
               </div>
             ))}
           </div>
@@ -313,7 +324,12 @@ function LessonInner() {
             );
           })}
           {questions.length > 0 && !quizResult && (
-            <button className="btn mt" disabled={Object.keys(answers).length === 0} onClick={submitQuiz}>إرسال الإجابات</button>
+            <>
+              <p style={{ fontSize: 14, color: 'var(--muted)', marginTop: 8 }}>
+                أجبت {Object.keys(answers).length} من {questions.length}
+              </p>
+              <button className="btn mt" disabled={Object.keys(answers).length === 0} onClick={submitQuiz}>إرسال الإجابات</button>
+            </>
           )}
           {quizResult && (
             <div className="card center mt">

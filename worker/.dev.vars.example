@@ -7,3 +7,4 @@ PUBLIC_MEDIA_BUCKET=course-public
 PUBLIC_MEDIA_HOST=https://YOUR-PROJECT.supabase.co/storage/v1/object/public/course-public
 SESSION_PEPPER=long-random-string-32-chars-min
 OWNER_EMAIL=owner@example.com
+AUTHEVO_API_KEY=sk_your_authevo_secret_key
