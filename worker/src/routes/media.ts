@@ -33,7 +33,7 @@ mediaRoutes.post('/sign', guard, async (c: Ctx) => {
   if (!lessonId) throw new ApiError('INVALID_INPUT');
   if (!Array.isArray(body?.items)) throw new ApiError('INVALID_INPUT');
   const items = body!.items as MediaItemReq[];
-  if (items.length === 0 || items.length > 20) throw new ApiError('INVALID_INPUT');
+  if (items.length === 0 || items.length > 100) throw new ApiError('INVALID_INPUT');
 
   const db = svc(c);
   // وصول
