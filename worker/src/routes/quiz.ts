@@ -54,6 +54,15 @@ quizRoutes.post('/submit', guard, async (c: Ctx) => {
     results.push({ question_id: q.id, correct, explanation_ar: q.explanation_ar });
   }
 
+  const { data: prevBest } = await db
+    .from('quiz_attempts')
+    .select('score, total')
+    .eq('user_id', actor.userId)
+    .eq('lesson_id', lessonId)
+    .order('score', { ascending: false })
+    .limit(1);
+  const prev = (prevBest?.[0] as { score: number; total: number } | undefined) ?? null;
+
   await db.from('quiz_attempts').insert({
     user_id: actor.userId,
     lesson_id: lessonId,
@@ -61,5 +70,8 @@ quizRoutes.post('/submit', guard, async (c: Ctx) => {
     total: qList.length,
   });
 
-  return ok(c, { score, total: qList.length, results });
+  const best_score = Math.max(score, prev?.score ?? 0);
+  const best_total = prev && prev.score > score ? prev.total : qList.length;
+
+  return ok(c, { score, total: qList.length, best_score, best_total, results });
 });

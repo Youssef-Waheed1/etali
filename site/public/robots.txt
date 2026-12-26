@@ -1,0 +1,9 @@
+User-agent: *
+Allow: /
+Disallow: /admin/
+Disallow: /app/
+Disallow: /lesson/
+Disallow: /pay/
+Disallow: /devices/
+Disallow: /reset-password/
+Sitemap: https://etali.etali-eg.workers.dev/sitemap.xml

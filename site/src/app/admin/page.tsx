@@ -3,6 +3,8 @@
 import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
+import { friendlyDeviceName } from '@/lib/device';
+import { AppNav } from '@/components/AppNav';
 import type { MeResponse } from '@shared/api';
 import { ContentTab } from './content';
 import { AccountTab } from './account';
@@ -11,9 +13,15 @@ interface Student { id: string; name: string; phone: string | null; status: stri
 interface Payment { id: string; user_id: string; plan_id: string; amount_piastres: number; currency: string; code: string; status: string; created_at: string; profile: { name: string; phone: string | null } | null; }
 interface Plan { id: string; name_ar: string; months: number; price_piastres: number; currency: string; is_active: boolean; sort_order: number; }
 
+type Modal =
+  | { kind: 'confirm'; paymentId: string }
+  | { kind: 'reject'; paymentId: string }
+  | { kind: 'reset'; studentId: string; phone: string | null }
+  | null;
+
 function money(amount: number, currency: string) {
   const label = currency === 'EUR' ? 'يورو' : 'جنيه';
-  return `${(amount / 100).toLocaleString('ar', { maximumFractionDigits: 2 })} ${label}`;
+  return `${(amount / 100).toLocaleString('ar-EG', { maximumFractionDigits: 2 })} ${label}`;
 }
 
 export default function AdminPage() {
@@ -26,6 +34,16 @@ export default function AdminPage() {
   const [settings, setSettings] = useState<Record<string, unknown> | null>(null);
   const [plans, setPlans] = useState<Plan[]>([]);
   const [msg, setMsg] = useState('');
+  const [msgErr, setMsgErr] = useState('');
+  const [modal, setModal] = useState<Modal>(null);
+  const [modalText, setModalText] = useState('');
+  const [modalErr, setModalErr] = useState('');
+  const [modalBusy, setModalBusy] = useState(false);
+  const [newPlan, setNewPlan] = useState({ id: '', name_ar: '', months: 1, price: 0, currency: 'EGP' });
+
+  function say(text: string, isErr = false) {
+    if (isErr) { setMsgErr(text); setMsg(''); } else { setMsg(text); setMsgErr(''); }
+  }
 
   useEffect(() => {
     (async () => {
@@ -33,7 +51,8 @@ export default function AdminPage() {
       if (!s.session) { router.push('/login/'); return; }
       const r = await api<MeResponse>('/api/me');
       if (!r.ok || (r.data.profile.role !== 'owner' && r.data.profile.role !== 'admin')) {
-        setMsg('غير مصرح'); return;
+        say('غير مصرح', true);
+        return;
       }
       setMe(r.data);
       loadOverview();
@@ -55,37 +74,12 @@ export default function AdminPage() {
 
   async function studentAction(id: string, action: string, extra: Record<string, unknown> = {}) {
     const r = await api('/api/admin/students', { method: 'POST', body: JSON.stringify({ student_id: id, action, ...extra }) });
-    if (r.ok) { setMsg('تم'); loadStudents(); } else setMsg(r.error.message_ar);
-  }
-
-  async function resetPw(id: string, phone: string | null) {
-    const confirm = prompt('أدخل رقم الموبايل المسجل للتأكيد:');
-    if (confirm === null) return;
-    if (confirm !== phone) { setMsg('الرقم مش مطابق'); return; }
-    const r = await api<{ temporary_password: string }>('/api/admin/students/reset-password', {
-      method: 'POST',
-      body: JSON.stringify({ student_id: id, confirm_phone: confirm }),
-    });
-    if (r.ok) setMsg(`الباسورد المؤقت: ${r.data.temporary_password}`);
-    else setMsg(r.error.message_ar);
-  }
-
-  async function confirmPayment(id: string) {
-    const ref = prompt('أدخل مرجع التحويل:');
-    if (!ref) return;
-    const r = await api('/api/admin/payments', { method: 'POST', body: JSON.stringify({ payment_id: id, action: 'confirm', reference: ref }) });
-    if (r.ok) { setMsg('تم التأكيد'); loadPayments(); } else setMsg(r.error.message_ar);
-  }
-
-  async function rejectPayment(id: string) {
-    const reason = prompt('سبب الرفض (اختياري):') ?? '';
-    const r = await api('/api/admin/payments', { method: 'POST', body: JSON.stringify({ payment_id: id, action: 'reject', reason }) });
-    if (r.ok) { setMsg('تم الرفض'); loadPayments(); } else setMsg(r.error.message_ar);
+    if (r.ok) { say('تم'); loadStudents(); } else say(r.error.message_ar, true);
   }
 
   async function saveSettings(patch: Record<string, unknown>) {
     const r = await api('/api/admin/settings', { method: 'PATCH', body: JSON.stringify(patch) });
-    if (r.ok) { setMsg('تم الحفظ'); loadSettings(); } else setMsg(r.error.message_ar);
+    if (r.ok) { say('تم الحفظ'); loadSettings(); } else say(r.error.message_ar, true);
   }
 
   function updatePlan(id: string, patch: Partial<Plan>) {
@@ -94,16 +88,89 @@ export default function AdminPage() {
 
   async function savePlan(p: Plan) {
     const r = await api('/api/admin/plans', { method: 'POST', body: JSON.stringify(p) });
-    if (r.ok) { setMsg('تم حفظ الخطة'); loadSettings(); } else setMsg(r.error.message_ar);
+    if (r.ok) { say('تم حفظ الخطة'); loadSettings(); } else say(r.error.message_ar, true);
   }
 
-  if (msg === 'غير مصرح') return <main className="container mt"><p className="error">404 — غير مصرح</p></main>;
+  async function addPlan() {
+    const id = newPlan.id.trim().toLowerCase();
+    if (!/^[a-z0-9-]{2,40}$/.test(id)) { say('اكتب ID للخطة بحروف إنجليزي صغيرة وأرقام (مثال: monthly).', true); return; }
+    if (!newPlan.name_ar.trim()) { say('اكتب اسم الخطة.', true); return; }
+    if (newPlan.months < 1) { say('المدة لازم تكون شهر على الأقل.', true); return; }
+    if (newPlan.price < 0) { say('السعر غلط.', true); return; }
+    const r = await api('/api/admin/plans', {
+      method: 'POST',
+      body: JSON.stringify({
+        id,
+        name_ar: newPlan.name_ar.trim(),
+        months: Math.trunc(newPlan.months),
+        price_piastres: Math.round(newPlan.price * 100),
+        currency: newPlan.currency,
+        is_active: true,
+        sort_order: plans.length,
+      }),
+    });
+    if (r.ok) { say('تمت إضافة الخطة'); setNewPlan({ id: '', name_ar: '', months: 1, price: 0, currency: 'EGP' }); loadSettings(); }
+    else say(r.error.message_ar, true);
+  }
+
+  function openModal(m: Modal) {
+    setModal(m);
+    setModalText('');
+    setModalErr('');
+  }
+
+  async function submitModal() {
+    if (!modal) return;
+    setModalErr('');
+    if (modal.kind === 'confirm') {
+      const ref = modalText.trim();
+      if (!ref) { setModalErr('أدخل مرجع التحويل.'); return; }
+      setModalBusy(true);
+      const r = await api('/api/admin/payments', { method: 'POST', body: JSON.stringify({ payment_id: modal.paymentId, action: 'confirm', reference: ref }) });
+      setModalBusy(false);
+      if (r.ok) { setModal(null); say('تم تأكيد الدفع وتفعيل الاشتراك.'); loadPayments(); }
+      else setModalErr(r.error.message_ar);
+      return;
+    }
+    if (modal.kind === 'reject') {
+      setModalBusy(true);
+      const r = await api('/api/admin/payments', { method: 'POST', body: JSON.stringify({ payment_id: modal.paymentId, action: 'reject', reason: modalText.trim() }) });
+      setModalBusy(false);
+      if (r.ok) { setModal(null); say('تم رفض الدفعة.'); loadPayments(); }
+      else setModalErr(r.error.message_ar);
+      return;
+    }
+    if (modal.kind === 'reset') {
+      const confirmPhone = modalText.trim();
+      if (!confirmPhone) { setModalErr('أدخل رقم الموبايل المسجل.'); return; }
+      if (confirmPhone !== (modal.phone ?? '')) { setModalErr('الرقم مش مطابق للمسجل.'); return; }
+      setModalBusy(true);
+      const r = await api<{ temporary_password: string }>('/api/admin/students/reset-password', {
+        method: 'POST',
+        body: JSON.stringify({ student_id: modal.studentId, confirm_phone: confirmPhone }),
+      });
+      setModalBusy(false);
+      if (r.ok) { setModal(null); say(`تم إعادة الباسورد. الباسورد المؤقت: ${r.data.temporary_password}`); loadStudents(); }
+      else setModalErr(r.error.message_ar);
+    }
+  }
+
+  if (msgErr === 'غير مصرح') return <main className="container mt"><p className="error">404 — غير مصرح</p><a href="/login/">تسجيل الدخول</a></main>;
   if (!me) return <main className="container mt"><p>جارٍ التحميل...</p></main>;
+
+  const modalTitle = modal?.kind === 'confirm' ? 'تأكيد الدفع' : modal?.kind === 'reject' ? 'رفض الدفعة' : modal?.kind === 'reset' ? 'إعادة باسورد الطالب' : '';
+  const modalHint = modal?.kind === 'confirm'
+    ? 'أدخل مرجع التحويل من إنستاباي (رقم العملية).'
+    : modal?.kind === 'reject'
+      ? 'سبب الرفض (اختياري).'
+      : 'أدخل رقم الموبايل المسجل للطالب للتأكيد.';
 
   return (
     <main className="container" style={{ paddingTop: 24, paddingBottom: 60 }}>
+      <AppNav isStaff active="admin" />
       <h2>لوحة الأدمن</h2>
       {msg && <p className="success-text">{msg}</p>}
+      {msgErr && <p className="error">{msgErr}</p>}
       <div className="row mt mb">
         {([
           ['overview', 'نظرة'], ['students', 'طلاب'], ['payments', 'دفعات'],
@@ -131,7 +198,9 @@ export default function AdminPage() {
               <div className="row" style={{ justifyContent: 'space-between' }}>
                 <div>
                   <strong>{s.name}</strong> <span style={{ color: 'var(--muted)', fontSize: 13 }}>({s.phone})</span>
-                  <div style={{ fontSize: 13 }}>حالة: {s.status} · اشتراك: {s.subscription_ends_at ? new Date(s.subscription_ends_at).toLocaleDateString('ar') : 'لا'}</div>
+                  <div style={{ fontSize: 13 }}>
+                    حالة: {s.status === 'active' ? 'نشط' : 'موقوف'} · اشتراك: {s.subscription_ends_at ? new Date(s.subscription_ends_at).toLocaleDateString('ar-EG') : 'لا'}
+                  </div>
                   <div style={{ fontSize: 13 }}>أجهزة: {s.devices.length}</div>
                 </div>
                 <div className="row">
@@ -139,16 +208,18 @@ export default function AdminPage() {
                     ? <button className="btn secondary" style={{ padding: '6px 10px', fontSize: 13 }} onClick={() => studentAction(s.id, 'suspend')}>إيقاف</button>
                     : <button className="btn" style={{ padding: '6px 10px', fontSize: 13 }} onClick={() => studentAction(s.id, 'activate')}>تفعيل</button>}
                   <button className="btn secondary" style={{ padding: '6px 10px', fontSize: 13 }} onClick={() => studentAction(s.id, 'revoke_all_devices')}>إيقاف الأجهزة</button>
-                  <button className="btn secondary" style={{ padding: '6px 10px', fontSize: 13 }} onClick={() => resetPw(s.id, s.phone)}>إعادة باسورد</button>
+                  <button className="btn secondary" style={{ padding: '6px 10px', fontSize: 13 }} onClick={() => openModal({ kind: 'reset', studentId: s.id, phone: s.phone })}>إعادة باسورد</button>
                 </div>
               </div>
               {s.devices.map((d) => (
                 <div key={d.id} style={{ fontSize: 12, color: 'var(--muted)', marginTop: 4 }}>
-                  · {d.label} (مقعد {d.slot}) — <button style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer' }} onClick={() => studentAction(s.id, 'revoke_device', { device_id: d.id })}>إيقاف</button>
+                  · {friendlyDeviceName(d.label)} — آخر ظهور {d.last_seen_at ? new Date(d.last_seen_at).toLocaleString('ar-EG') : '—'} —{' '}
+                  <button style={{ background: 'none', border: 'none', color: 'var(--primary)', cursor: 'pointer', fontFamily: 'inherit' }} onClick={() => studentAction(s.id, 'revoke_device', { device_id: d.id })}>إيقاف</button>
                 </div>
               ))}
             </div>
           ))}
+          {students.length === 0 && <p>لا يوجد طلاب بعد.</p>}
         </div>
       )}
 
@@ -160,11 +231,11 @@ export default function AdminPage() {
                 <div>
                   <strong>{p.profile?.name}</strong> ({p.profile?.phone})
                   <div style={{ fontSize: 13 }}>كود: {p.code} · مبلغ: {money(p.amount_piastres, p.currency)}</div>
-                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>{new Date(p.created_at).toLocaleString('ar')}</div>
+                  <div style={{ fontSize: 12, color: 'var(--muted)' }}>{new Date(p.created_at).toLocaleString('ar-EG')}</div>
                 </div>
                 <div className="row">
-                  <button className="btn" style={{ padding: '6px 10px', fontSize: 13 }} onClick={() => confirmPayment(p.id)}>تأكيد</button>
-                  <button className="btn secondary" style={{ padding: '6px 10px', fontSize: 13 }} onClick={() => rejectPayment(p.id)}>رفض</button>
+                  <button className="btn" style={{ padding: '6px 10px', fontSize: 13 }} onClick={() => openModal({ kind: 'confirm', paymentId: p.id })}>تأكيد</button>
+                  <button className="btn secondary" style={{ padding: '6px 10px', fontSize: 13 }} onClick={() => openModal({ kind: 'reject', paymentId: p.id })}>رفض</button>
                 </div>
               </div>
             </div>
@@ -185,8 +256,8 @@ export default function AdminPage() {
             تفعيل الدروس المجانية
           </label>
           <div className="mb">
-            <label>max_devices</label>
-            <input className="input" type="number" defaultValue={Number(settings.max_devices)} onBlur={(e) => saveSettings({ max_devices: Number(e.target.value) })} />
+            <label>أقصى عدد أجهزة</label>
+            <input className="input" type="number" min={1} max={10} defaultValue={Number(settings.max_devices)} onBlur={(e) => saveSettings({ max_devices: Number(e.target.value) })} />
           </div>
           <div className="mb">
             <label>InstaPay handle</label>
@@ -197,9 +268,10 @@ export default function AdminPage() {
             <input className="input" defaultValue={String(settings.instapay_name ?? '')} onBlur={(e) => saveSettings({ instapay_name: e.target.value })} />
           </div>
           <div className="mb">
-            <label>WhatsApp support</label>
+            <label>WhatsApp support (رقم بالكود الدولي بدون +، مثال: 2010...)</label>
             <input className="input" defaultValue={String(settings.whatsapp_support ?? '')} onBlur={(e) => saveSettings({ whatsapp_support: e.target.value })} />
           </div>
+
           <h4>الخطط</h4>
           <div className="grid" style={{ gap: 12 }}>
             {plans.map((p) => (
@@ -236,6 +308,53 @@ export default function AdminPage() {
               </div>
             ))}
             {plans.length === 0 && <p>لا توجد خطط.</p>}
+          </div>
+
+          <h4 className="mt">إضافة خطة جديدة</h4>
+          <div className="grid grid-2" style={{ gap: 10 }}>
+            <div>
+              <label>ID الخطة (إنجليزي، مثال: monthly)</label>
+              <input className="input" value={newPlan.id} onChange={(e) => setNewPlan({ ...newPlan, id: e.target.value })} />
+            </div>
+            <div>
+              <label>اسم الخطة</label>
+              <input className="input" placeholder="اشتراك شهري" value={newPlan.name_ar} onChange={(e) => setNewPlan({ ...newPlan, name_ar: e.target.value })} />
+            </div>
+            <div>
+              <label>المدة (شهور)</label>
+              <input className="input" type="number" min={1} value={newPlan.months} onChange={(e) => setNewPlan({ ...newPlan, months: Number(e.target.value) })} />
+            </div>
+            <div>
+              <label>السعر</label>
+              <input className="input" type="number" min={0} step="0.01" value={newPlan.price} onChange={(e) => setNewPlan({ ...newPlan, price: Number(e.target.value) })} />
+            </div>
+            <div>
+              <label>العملة</label>
+              <select className="input" value={newPlan.currency} onChange={(e) => setNewPlan({ ...newPlan, currency: e.target.value })}>
+                <option value="EGP">جنيه (EGP)</option>
+                <option value="EUR">يورو (EUR)</option>
+              </select>
+            </div>
+          </div>
+          <button className="btn mt" style={{ padding: '6px 12px', fontSize: 13 }} onClick={addPlan}>إضافة الخطة</button>
+        </div>
+      )}
+
+      {modal && (
+        <div className="modal-backdrop" onClick={() => { if (!modalBusy) setModal(null); }}>
+          <div className="modal" role="dialog" aria-modal="true" onClick={(e) => e.stopPropagation()}>
+            <h3>{modalTitle}</h3>
+            <p style={{ fontSize: 14, color: 'var(--muted)' }}>{modalHint}</p>
+            {modal.kind === 'confirm' ? (
+              <input className="input" autoFocus placeholder="مرجع التحويل" value={modalText} onChange={(e) => setModalText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submitModal(); }} />
+            ) : (
+              <input className="input" autoFocus placeholder={modal.kind === 'reset' ? 'رقم الموبايل' : 'سبب الرفض'} value={modalText} onChange={(e) => setModalText(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') submitModal(); }} />
+            )}
+            {modalErr && <p className="error" style={{ marginTop: 8 }}>{modalErr}</p>}
+            <div className="row mt" style={{ justifyContent: 'flex-end' }}>
+              <button className="btn secondary" disabled={modalBusy} onClick={() => setModal(null)}>إلغاء</button>
+              <button className="btn" disabled={modalBusy} onClick={submitModal}>{modalBusy ? '...' : (modal.kind === 'confirm' ? 'تأكيد الدفع' : modal.kind === 'reject' ? 'رفض' : 'إعادة الباسورد')}</button>
+            </div>
           </div>
         </div>
       )}

@@ -58,9 +58,11 @@ export interface MeResponse {
   subscription: { active: boolean; ends_at: string | null; plan_id: string | null };
   last_payment: {
     id: string;
+    plan_id: string;
     code: string;
     status: 'pending' | 'confirmed' | 'rejected';
     amount_piastres: number;
+    currency: string;
     created_at: string;
   } | null;
   devices_count: number;
@@ -85,6 +87,8 @@ export interface SignedMediaResponse {
 export interface QuizSubmitResponse {
   score: number;
   total: number;
+  best_score: number;
+  best_total: number;
   results: { question_id: string; correct: boolean; explanation_ar: string }[];
 }
 

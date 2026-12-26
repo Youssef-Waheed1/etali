@@ -99,7 +99,40 @@ img, video { -webkit-user-drag: none; user-select: none; }
 }
 .blur-overlay.active { display: block; }
 
+/* top navigation */
+.topnav { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-bottom: 16px; }
+.navlink {
+  display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 12px;
+  border: 2px solid var(--primary); background: transparent; color: var(--primary);
+  font-family: inherit; font-size: 14px; font-weight: 700; cursor: pointer; text-decoration: none;
+}
+.navlink:hover { text-decoration: none; filter: brightness(0.95); }
+.navlink.active { background: var(--primary); color: #fff; }
+.navlogout { margin-inline-start: auto; border-color: var(--border); color: var(--muted); }
+
+/* footer */
+.footer { margin-top: 32px; text-align: center; font-size: 14px; color: var(--muted); display: flex; gap: 8px; justify-content: center; flex-wrap: wrap; }
+
+/* modal */
+.modal-backdrop {
+  position: fixed; inset: 0; z-index: 1000; background: rgba(43, 26, 18, 0.45);
+  display: flex; align-items: center; justify-content: center; padding: 16px;
+}
+.modal {
+  background: #fff; border-radius: 16px; padding: 20px; width: 100%; max-width: 420px;
+  box-shadow: 0 12px 40px rgba(43, 26, 18, 0.25);
+}
+
+/* flashcard flip */
+.flip-card {
+  min-height: 220px; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  gap: 8px; text-align: center; cursor: pointer; padding: 20px; user-select: none;
+}
+.flip-card .front-it { font-size: 26px; font-weight: 800; }
+.flip-card .back-ar { font-size: 20px; font-weight: 700; color: var(--success); }
+
 @media (max-width: 640px) {
   .container { padding: 0 14px; }
   h1 { font-size: 24px; }
+  .navlogout { margin-inline-start: 0; }
 }

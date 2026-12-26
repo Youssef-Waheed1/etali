@@ -26,7 +26,7 @@ meRoutes.get('/', guard, async (c: Ctx) => {
       .maybeSingle(),
     db
       .from('payments')
-      .select('id, code, status, amount_piastres, created_at')
+      .select('id, plan_id, code, status, amount_piastres, currency, created_at')
       .eq('user_id', actor.userId)
       .order('created_at', { ascending: false })
       .limit(1)
@@ -39,7 +39,8 @@ meRoutes.get('/', guard, async (c: Ctx) => {
     db.from('app_settings').select('free_lessons_enabled, max_devices').eq('id', 1).maybeSingle(),
   ]);
 
-  if (profileQ.error || !profileQ.data) throw new ApiError('INTERNAL');
+  if (profileQ.error) throw new ApiError('INTERNAL');
+  if (!profileQ.data) throw new ApiError('AUTH_REQUIRED');
 
   const profile = profileQ.data as {
     id: string;

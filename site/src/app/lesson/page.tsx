@@ -5,7 +5,8 @@ import { useSearchParams, useRouter } from 'next/navigation';
 import { useEffect, useRef, useState } from 'react';
 import { supabase } from '@/lib/supabase';
 import { api } from '@/lib/api';
-import type { SignedMediaResponse, QuizSubmitResponse } from '@shared/api';
+import { AppNav, PageFooter } from '@/components/AppNav';
+import type { MeResponse, SignedMediaResponse, QuizSubmitResponse } from '@shared/api';
 
 interface Phrase { id: string; position: number; text_it: string; text_ar: string; pronunciation_ar: string; note_ar: string; audio_key: string | null; start_sec: number; }
 interface Card { id: string; position: number; front_it: string; back_ar: string; image_key: string | null; audio_key: string | null; }
@@ -16,6 +17,7 @@ function LessonInner() {
   const id = params.get('id') ?? '';
   const router = useRouter();
   const videoRef = useRef<HTMLVideoElement>(null);
+  const cardAudioRef = useRef<HTMLAudioElement>(null);
 
   const [lesson, setLesson] = useState<{ title_ar: string; title_it: string; video_key: string | null; poster_key: string | null } | null>(null);
   const [phrases, setPhrases] = useState<Phrase[]>([]);
@@ -27,6 +29,14 @@ function LessonInner() {
   const [step, setStep] = useState<'video' | 'phrases' | 'cards' | 'quiz'>('video');
   const [err, setErr] = useState('');
   const [blurred, setBlurred] = useState(false);
+  const [isStaff, setIsStaff] = useState(false);
+  const [userId, setUserId] = useState('');
+
+  // الكروت: كارت واحد في المرة + قلب + عرفت/مش عرفت
+  const [cardIndex, setCardIndex] = useState(0);
+  const [flipped, setFlipped] = useState(false);
+  const [cardDone, setCardDone] = useState(false);
+  const [cardStats, setCardStats] = useState({ known: 0, again: 0 });
 
   useEffect(() => {
     function onVis() { setBlurred(document.hidden); if (document.hidden && videoRef.current) videoRef.current.pause(); }
@@ -44,6 +54,16 @@ function LessonInner() {
     (async () => {
       const { data: s } = await supabase.auth.getSession();
       if (!s.session) { router.push('/login/'); return; }
+      setUserId(s.session.user.id);
+
+      const meR = await api<MeResponse>('/api/me');
+      if (!meR.ok) {
+        if (meR.error.code === 'AUTH_REQUIRED' || meR.error.code === 'SESSION_REVOKED') { router.push('/login/'); return; }
+        setErr(meR.error.message_ar); return;
+      }
+      const staff = meR.data.profile.role === 'owner' || meR.data.profile.role === 'admin';
+      setIsStaff(staff);
+
       const { data: l } = await supabase.from('lessons').select('title_ar, title_it, video_key, poster_key').eq('id', id).maybeSingle();
       if (!l) { setErr('الدرس مش موجود أو ما عندك وصول.'); return; }
       setLesson(l as typeof lesson);
@@ -91,12 +111,38 @@ function LessonInner() {
 
   async function saveProgress(s: 'video' | 'phrases' | 'cards' | 'quiz') {
     setStep(s);
+    if (s === 'cards') {
+      setCardIndex(0);
+      setFlipped(false);
+      setCardDone(false);
+      setCardStats({ known: 0, again: 0 });
+    }
+    if (s === 'quiz') {
+      // منغير مسح نتيجة سابقة؛ إعادة المحاولة زرار لوحده
+    }
     const { data: sess } = await supabase.auth.getSession();
     if (!sess.session) return;
     await supabase.from('lesson_progress').upsert(
       { user_id: sess.session.user.id, lesson_id: id, step: s, updated_at: new Date().toISOString() },
       { onConflict: 'user_id,lesson_id' }
     );
+  }
+
+  async function markCard(card: Card, known: boolean) {
+    setCardStats((s) => (known ? { known: s.known + 1, again: s.again } : { known: s.known, again: s.again + 1 }));
+    if (userId) {
+      const today = new Date().toISOString().slice(0, 10);
+      await supabase.from('card_state').upsert(
+        { user_id: userId, card_id: card.id, box: known ? 2 : 1, due_on: today },
+        { onConflict: 'user_id,card_id' }
+      );
+    }
+    if (cardIndex + 1 >= cards.length) {
+      setCardDone(true);
+    } else {
+      setCardIndex((i) => i + 1);
+      setFlipped(false);
+    }
   }
 
   async function submitQuiz() {
@@ -111,16 +157,24 @@ function LessonInner() {
     } else setErr(r.error.message_ar);
   }
 
-  if (err) return <main className="container mt"><p className="error">{err}</p><a href="/app/">رجوع</a></main>;
+  function retryQuiz() {
+    setAnswers({});
+    setQuizResult(null);
+  }
+
+  if (err) return <main className="container mt"><p className="error">{err}</p><a href="/app/">رجوع للدروس</a></main>;
   if (!lesson) return <main className="container mt"><p>جارٍ التحميل...</p></main>;
 
   const videoUrl = mediaUrl('lesson_video', 'video');
+  const currentCard = cards[cardIndex];
 
   return (
     <main className="container no-select" style={{ paddingTop: 16, paddingBottom: 60, maxWidth: 460, margin: '0 auto' }}>
       <div className="blur-overlay" style={{ display: blurred ? 'block' : 'none' }} />
+      <AppNav isStaff={isStaff} />
+
       <h2>{lesson.title_ar}</h2>
-      <p style={{ color: 'var(--muted)' }}>{lesson.title_it}</p>
+      {lesson.title_it && <p style={{ color: 'var(--muted)' }}>{lesson.title_it}</p>}
 
       <div className="card" style={{ padding: 8 }}>
         {videoUrl ? (
@@ -134,7 +188,12 @@ function LessonInner() {
             onEnded={() => saveProgress('video')}
           />
         ) : (
-          <p>لا يوجد فيديو.</p>
+          <div style={{ padding: 18, textAlign: 'center', color: 'var(--muted)' }}>
+            {media?.poster_url && (
+              <img src={media.poster_url} alt="" style={{ width: '100%', borderRadius: 12, marginBottom: 10 }} />
+            )}
+            الفيديو قريب.
+          </div>
         )}
       </div>
 
@@ -149,6 +208,7 @@ function LessonInner() {
       {step === 'phrases' && (
         <section className="mt">
           <h3>العبارات</h3>
+          {phrases.length === 0 && <p>مفيش عبارات لسه.</p>}
           <div className="grid" style={{ gap: 10 }}>
             {phrases.map((ph) => (
               <div key={ph.id} className="card" style={{ padding: 14, cursor: 'pointer' }} onClick={() => playPhrase(ph)}>
@@ -156,7 +216,14 @@ function LessonInner() {
                 <div>{ph.text_ar}</div>
                 <div style={{ fontSize: 13, color: 'var(--muted)' }}>{ph.pronunciation_ar}</div>
                 {ph.note_ar && <div style={{ fontSize: 12, color: 'var(--muted)' }}>{ph.note_ar}</div>}
-                {mediaUrl('phrase_audio', ph.id) && <audio src={mediaUrl('phrase_audio', ph.id)!} controls style={{ width: '100%', marginTop: 6 }} />}
+                {mediaUrl('phrase_audio', ph.id) && (
+                  <audio
+                    src={mediaUrl('phrase_audio', ph.id)!}
+                    controls
+                    style={{ width: '100%', marginTop: 6 }}
+                    onClick={(e) => e.stopPropagation()}
+                  />
+                )}
               </div>
             ))}
           </div>
@@ -166,62 +233,97 @@ function LessonInner() {
       {step === 'cards' && (
         <section className="mt">
           <h3>الكروت</h3>
-          <div className="grid" style={{ gap: 10 }}>
-            {cards.map((cd) => {
-              const imgUrl = mediaUrl('card_image', cd.id);
-              const audUrl = mediaUrl('card_audio', cd.id);
-              return (
-                <div key={cd.id} className="card" style={{ padding: 14 }}>
-                  {imgUrl && <img src={imgUrl} alt={cd.front_it} style={{ width: '100%', borderRadius: 8, marginBottom: 8 }} />}
-                  <div style={{ fontWeight: 700 }}>{cd.front_it}</div>
-                  <div>{cd.back_ar}</div>
-                  {audUrl && <audio src={audUrl} controls style={{ width: '100%', marginTop: 6 }} />}
-                </div>
-              );
-            })}
-          </div>
+          {cards.length === 0 && <p>مفيش كروت لسه.</p>}
+          {cards.length > 0 && cardDone && (
+            <div className="card center">
+              <h4>خلصت الكروت</h4>
+              <p>عرفت: {cardStats.known} · محتاج مراجعة: {cardStats.again}</p>
+              <button className="btn secondary" onClick={() => saveProgress('cards')}>راجع تاني</button>
+            </div>
+          )}
+          {cards.length > 0 && !cardDone && currentCard && (
+            <div>
+              <p style={{ color: 'var(--muted)', fontSize: 14, marginBottom: 6 }}>
+                كارت {cardIndex + 1} من {cards.length}
+              </p>
+              <div className="card flip-card" onClick={() => setFlipped((f) => !f)}>
+                {!flipped ? (
+                  <>
+                    <div className="front-it">{currentCard.front_it}</div>
+                    <div style={{ fontSize: 13, color: 'var(--muted)' }}>اضغط على الكارت تشوف المعنى</div>
+                  </>
+                ) : (
+                  <>
+                    <div className="back-ar">{currentCard.back_ar}</div>
+                    {mediaUrl('card_image', currentCard.id) && (
+                      <img src={mediaUrl('card_image', currentCard.id)!} alt={currentCard.front_it} style={{ width: '100%', maxHeight: 160, objectFit: 'contain', borderRadius: 8 }} />
+                    )}
+                    <div style={{ fontSize: 16, fontWeight: 700, color: 'var(--muted)' }}>{currentCard.front_it}</div>
+                  </>
+                )}
+              </div>
+              {mediaUrl('card_audio', currentCard.id) && (
+                <audio ref={cardAudioRef} src={mediaUrl('card_audio', currentCard.id)!} controls style={{ width: '100%', marginTop: 8 }} />
+              )}
+              <div className="row mt" style={{ justifyContent: 'center' }}>
+                <button className="btn" onClick={() => markCard(currentCard, true)}>عرفت</button>
+                <button className="btn secondary" onClick={() => markCard(currentCard, false)}>مش عرفت</button>
+              </div>
+            </div>
+          )}
         </section>
       )}
 
       {step === 'quiz' && (
         <section className="mt">
           <h3>الاختبار</h3>
-          {questions.map((q) => (
-            <div key={q.id} className="card" style={{ padding: 14, marginBottom: 10 }}>
-              <div style={{ fontWeight: 700, marginBottom: 8 }}>{q.question_ar}</div>
-              {q.audio_key && mediaUrl('quiz_audio', q.id) && (
-                <audio src={mediaUrl('quiz_audio', q.id)!} controls style={{ width: '100%', marginBottom: 8 }} />
-              )}
-              <div className="grid" style={{ gap: 6 }}>
-                {q.options.map((opt, idx) => (
-                  <label key={idx} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: 8, border: '1px solid var(--border)', borderRadius: 8, cursor: 'pointer' }}>
-                    <input type="radio" name={q.id} checked={answers[q.id] === idx} onChange={() => setAnswers((a) => ({ ...a, [q.id]: idx }))} />
-                    <span>{opt}</span>
-                  </label>
-                ))}
-              </div>
-              {quizResult && (
-                <div className="mt">
-                  <span className={quizResult.results.find((r) => r.question_id === q.id)?.correct ? 'success-text' : 'error'}>
-                    {quizResult.results.find((r) => r.question_id === q.id)?.correct ? 'صح' : 'خطأ'}
-                  </span>
-                  <p style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>
-                    {quizResult.results.find((r) => r.question_id === q.id)?.explanation_ar}
-                  </p>
+          {questions.length === 0 && <p>مفيش أسئلة لسه.</p>}
+          {questions.map((q) => {
+            const audio = q.audio_key ? mediaUrl('quiz_audio', q.id) : null;
+            const res = quizResult?.results.find((r) => r.question_id === q.id);
+            return (
+              <div key={q.id} className="card" style={{ padding: 14, marginBottom: 10 }}>
+                <div style={{ fontWeight: 700, marginBottom: 8 }}>{q.question_ar}</div>
+                {audio && <audio src={audio} controls style={{ width: '100%', marginBottom: 8 }} />}
+                {q.kind === 'listen' && !audio && (
+                  <p style={{ fontSize: 13, color: 'var(--muted)' }}>الصوت مش متاح دلوقتي.</p>
+                )}
+                <div className="grid" style={{ gap: 6 }}>
+                  {q.options.map((opt, idx) => (
+                    <label key={idx} style={{ display: 'flex', gap: 8, alignItems: 'center', padding: 8, border: '1px solid var(--border)', borderRadius: 8, cursor: 'pointer' }}>
+                      <input
+                        type="radio"
+                        name={q.id}
+                        disabled={Boolean(quizResult)}
+                        checked={answers[q.id] === idx}
+                        onChange={() => setAnswers((a) => ({ ...a, [q.id]: idx }))}
+                      />
+                      <span>{opt}</span>
+                    </label>
+                  ))}
                 </div>
-              )}
-            </div>
-          ))}
-          {!quizResult && (
-            <button className="btn mt" onClick={submitQuiz}>إرسال الإجابات</button>
+                {res && (
+                  <div className="mt">
+                    <span className={res.correct ? 'success-text' : 'error'}>{res.correct ? 'صح' : 'خطأ'}</span>
+                    <p style={{ fontSize: 13, color: 'var(--muted)', marginTop: 4 }}>{res.explanation_ar}</p>
+                  </div>
+                )}
+              </div>
+            );
+          })}
+          {questions.length > 0 && !quizResult && (
+            <button className="btn mt" disabled={Object.keys(answers).length === 0} onClick={submitQuiz}>إرسال الإجابات</button>
           )}
           {quizResult && (
             <div className="card center mt">
               <h3>النتيجة: {quizResult.score}/{quizResult.total}</h3>
+              <p>أعلى نتيجة: {quizResult.best_score}/{quizResult.best_total}</p>
+              <button className="btn secondary" onClick={retryQuiz}>حاول تاني</button>
             </div>
           )}
         </section>
       )}
+      <PageFooter />
     </main>
   );
 }

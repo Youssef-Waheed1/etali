@@ -1,4 +1,5 @@
 import Link from 'next/link';
+import { PageFooter } from '@/components/AppNav';
 
 export default function Home() {
   return (
@@ -28,6 +29,23 @@ export default function Home() {
           <p>لا ينشر أي إيطالي قبل اعتماد متحدث أصلي. الباسورد المؤقت يُطلب تغييره.</p>
         </div>
       </section>
+
+      <section className="grid grid-3" style={{ marginTop: 24 }}>
+        <a className="card" href="/support/" style={{ color: 'inherit', textDecoration: 'none' }}>
+          <h3>الدعم</h3>
+          <p>عندك سؤال عن الكورس أو الدفع؟ كلمنا على واتساب.</p>
+        </a>
+        <a className="card" href="/terms/" style={{ color: 'inherit', textDecoration: 'none' }}>
+          <h3>الشروط والاسترجاع</h3>
+          <p>شروط الاشتراك وسياسة الاسترجاع.</p>
+        </a>
+        <a className="card" href="/privacy/" style={{ color: 'inherit', textDecoration: 'none' }}>
+          <h3>الخصوصية</h3>
+          <p>البيانات اللي بنجمعها وبنستخدمها ليه.</p>
+        </a>
+      </section>
+
+      <PageFooter />
     </main>
   );
 }
