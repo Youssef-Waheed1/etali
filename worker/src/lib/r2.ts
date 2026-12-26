@@ -28,6 +28,12 @@ export async function presignPut(
   return data.signedUrl;
 }
 
+// حذف ملف قديم (best-effort)
+export async function removeObject(env: Env, bucket: string, key: string): Promise<void> {
+  const { error } = await storage(env).from(bucket).remove([key]);
+  if (error) console.error('MEDIA_REMOVE_FAILED', error.message);
+}
+
 // فحص وجود الملف وحجمه بعد الرفع
 export async function headObject(
   env: Env,

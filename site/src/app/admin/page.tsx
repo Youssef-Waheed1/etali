@@ -4,6 +4,8 @@ import { useEffect, useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { api } from '@/lib/api';
 import type { MeResponse } from '@shared/api';
+import { ContentTab } from './content';
+import { AccountTab } from './account';
 
 interface Student { id: string; name: string; phone: string | null; status: string; must_change_password: boolean; subscription_ends_at: string | null; devices: { id: string; label: string; slot: number; last_seen_at: string }[]; }
 interface Payment { id: string; user_id: string; plan_id: string; amount_piastres: number; currency: string; code: string; status: string; created_at: string; profile: { name: string; phone: string | null } | null; }
@@ -17,7 +19,7 @@ function money(amount: number, currency: string) {
 export default function AdminPage() {
   const router = useRouter();
   const [me, setMe] = useState<MeResponse | null>(null);
-  const [tab, setTab] = useState<'overview' | 'students' | 'payments' | 'settings'>('overview');
+  const [tab, setTab] = useState<'overview' | 'students' | 'payments' | 'content' | 'settings' | 'account'>('overview');
   const [overview, setOverview] = useState<Record<string, number> | null>(null);
   const [students, setStudents] = useState<Student[]>([]);
   const [payments, setPayments] = useState<Payment[]>([]);
@@ -103,9 +105,12 @@ export default function AdminPage() {
       <h2>لوحة الأدمن</h2>
       {msg && <p className="success-text">{msg}</p>}
       <div className="row mt mb">
-        {(['overview', 'students', 'payments', 'settings'] as const).map((t) => (
+        {([
+          ['overview', 'نظرة'], ['students', 'طلاب'], ['payments', 'دفعات'],
+          ['content', 'المحتوى'], ['settings', 'إعدادات'], ['account', 'الحساب'],
+        ] as const).map(([t, label]) => (
           <button key={t} className={`btn ${tab === t ? '' : 'secondary'}`} style={{ padding: '8px 14px', fontSize: 14 }} onClick={() => setTab(t)}>
-            {t === 'overview' ? 'نظرة' : t === 'students' ? 'طلاب' : t === 'payments' ? 'دفعات' : 'إعدادات'}
+            {label}
           </button>
         ))}
       </div>
@@ -167,6 +172,10 @@ export default function AdminPage() {
           {payments.length === 0 && <p>لا توجد دفعات معلقة.</p>}
         </div>
       )}
+
+      {tab === 'content' && <ContentTab />}
+
+      {tab === 'account' && <AccountTab />}
 
       {tab === 'settings' && settings && (
         <div className="card">

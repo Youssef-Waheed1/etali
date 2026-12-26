@@ -3,7 +3,7 @@ import type { AppEnv, Ctx } from '../lib/supabase';
 import { svc } from '../lib/supabase';
 import { ApiError, mapPgError, ok } from '../lib/errors';
 import { audit } from '../lib/audit';
-import { headObject, presignPut } from '../lib/r2';
+import { headObject, presignPut, removeObject } from '../lib/r2';
 
 export const adminRoutes = new Hono<AppEnv>();
 
@@ -161,52 +161,146 @@ adminRoutes.patch('/lessons', async (c: Ctx) => {
   return ok(c, { lesson: data });
 });
 
-// POST /api/admin/lessons/[id]/upload-url
+// ---- lesson media (فيديو/بوستر/صوتيات/صور) ----
+type MediaUploadKind = 'video' | 'poster' | 'phrase_audio' | 'card_audio' | 'card_image' | 'quiz_audio';
+const UPLOAD_EXT: Record<MediaUploadKind, string[]> = {
+  video: ['mp4', 'webm', 'mov', 'm4v'],
+  poster: ['jpg', 'jpeg', 'png', 'webp'],
+  phrase_audio: ['mp3', 'm4a', 'ogg', 'wav', 'aac'],
+  card_audio: ['mp3', 'm4a', 'ogg', 'wav', 'aac'],
+  card_image: ['jpg', 'jpeg', 'png', 'webp'],
+  quiz_audio: ['mp3', 'm4a', 'ogg', 'wav', 'aac'],
+};
+
+function parseKind(v: unknown): MediaUploadKind | null {
+  return typeof v === 'string' && v in UPLOAD_EXT ? (v as MediaUploadKind) : null;
+}
+
+function mediaBucket(c: Ctx, kind: MediaUploadKind): string {
+  return kind === 'poster' ? c.env.PUBLIC_MEDIA_BUCKET : c.env.MEDIA_BUCKET;
+}
+
+const ITEM_KINDS: Record<string, { table: string; column: string }> = {
+  phrase_audio: { table: 'phrases', column: 'audio_key' },
+  card_audio: { table: 'flashcards', column: 'audio_key' },
+  card_image: { table: 'flashcards', column: 'image_key' },
+  quiz_audio: { table: 'quiz_questions', column: 'audio_key' },
+};
+
+// GET /api/admin/lessons/:id — الدرس مع محتواه (شاشة الميديا)
+adminRoutes.get('/lessons/:id', (c) => {
+  const actor = staff(c);
+  return (async () => {
+    const lessonId = c.req.param('id') ?? '';
+    const db = svc(c);
+    const { data: lesson } = await db.from('lessons').select('*').eq('id', lessonId).maybeSingle();
+    if (!lesson) throw new ApiError('NOT_FOUND');
+    const [phrasesQ, cardsQ, quizQ] = await Promise.all([
+      db.from('phrases').select('id, position, text_it, text_ar, audio_key').eq('lesson_id', lessonId).order('position', { ascending: true }),
+      db.from('flashcards').select('id, position, front_it, back_ar, audio_key, image_key').eq('lesson_id', lessonId).order('position', { ascending: true }),
+      db.from('quiz_questions').select('id, position, kind, question_ar, audio_key').eq('lesson_id', lessonId).order('position', { ascending: true }),
+    ]);
+    return ok(c, {
+      lesson,
+      phrases: phrasesQ.data ?? [],
+      flashcards: cardsQ.data ?? [],
+      quiz_questions: quizQ.data ?? [],
+    });
+  })();
+});
+
+// POST /api/admin/lessons/:id/upload-url
 adminRoutes.post('/lessons/:id/upload-url', async (c: Ctx) => {
   const actor = staff(c);
   const lessonId = c.req.param('id') ?? '';
   const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
-  const kind = body?.kind === 'poster' ? 'poster' : body?.kind === 'video' ? 'video' : null;
+  const kind = parseKind(body?.kind);
   if (!kind) throw new ApiError('INVALID_INPUT');
+  const ext = (str(body?.ext, 10) ?? '').toLowerCase();
+  if (!UPLOAD_EXT[kind].includes(ext)) throw new ApiError('INVALID_INPUT', { message_ar: 'نوع الملف مش مدعوم.' });
+  const itemId = str(body?.item_id, 60);
 
   const db = svc(c);
   const { data: lesson } = await db.from('lessons').select('id').eq('id', lessonId).maybeSingle();
   if (!lesson) throw new ApiError('NOT_FOUND');
 
-  const ext = kind === 'video' ? 'mp4' : 'jpg';
-  const bucket = kind === 'video' ? c.env.MEDIA_BUCKET : c.env.PUBLIC_MEDIA_BUCKET;
-  const key = kind === 'video'
-    ? `lessons/${lessonId}/video-${Date.now()}.${ext}`
-    : `lessons/${lessonId}/poster-${Date.now()}.${ext}`;
+  const itemSpec = ITEM_KINDS[kind];
+  if (itemSpec) {
+    if (!itemId) throw new ApiError('INVALID_INPUT');
+    const { data: item } = await db.from(itemSpec.table).select('id').eq('id', itemId).eq('lesson_id', lessonId).maybeSingle();
+    if (!item) throw new ApiError('NOT_FOUND');
+  }
 
+  const ts = Date.now();
+  let key: string;
+  if (kind === 'video') key = `lessons/${lessonId}/video-${ts}.${ext}`;
+  else if (kind === 'poster') key = `lessons/${lessonId}/poster-${ts}.${ext}`;
+  else if (kind === 'phrase_audio') key = `lessons/${lessonId}/phrases/${itemId}-${ts}.${ext}`;
+  else if (kind === 'card_audio') key = `lessons/${lessonId}/cards/${itemId}-audio-${ts}.${ext}`;
+  else if (kind === 'card_image') key = `lessons/${lessonId}/cards/${itemId}-image-${ts}.${ext}`;
+  else key = `lessons/${lessonId}/quiz/${itemId}-${ts}.${ext}`;
+
+  const bucket = mediaBucket(c, kind);
   const url = await presignPut(c.env, bucket, key, 300);
-  await audit(c, actor.userId, 'lesson.upload-url', lessonId, { kind, key });
+  await audit(c, actor.userId, 'lesson.upload-url', lessonId, { kind, key, item_id: itemId });
   return ok(c, { upload_url: url, key, bucket, expires_in: 300 });
 });
 
-// POST /api/admin/lessons/[id]/media
+// POST /api/admin/lessons/:id/media — يربط الملف المرفوع بالدرس أو العنصر
 adminRoutes.post('/lessons/:id/media', async (c: Ctx) => {
   const actor = staff(c);
   const lessonId = c.req.param('id') ?? '';
-  const body = (await c.req.json().catch(() => null)) as { key?: unknown; kind?: unknown } | null;
+  const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
   const key = str(body?.key, 500);
-  const kind = body?.kind === 'poster' ? 'poster' : body?.kind === 'video' ? 'video' : null;
+  const kind = parseKind(body?.kind);
+  const itemId = str(body?.item_id, 60);
   if (!key || !kind) throw new ApiError('INVALID_INPUT');
+  if (!key.startsWith(`lessons/${lessonId}/`)) throw new ApiError('INVALID_INPUT');
 
   const db = svc(c);
-  const { data: lesson } = await db.from('lessons').select('id').eq('id', lessonId).maybeSingle();
+  const { data: lesson } = await db
+    .from('lessons')
+    .select('id, video_key, poster_key')
+    .eq('id', lessonId)
+    .maybeSingle();
   if (!lesson) throw new ApiError('NOT_FOUND');
+  const lessonRow = lesson as { video_key: string | null; poster_key: string | null };
 
-  const bucket = kind === 'video' ? c.env.MEDIA_BUCKET : c.env.PUBLIC_MEDIA_BUCKET;
+  const itemSpec = ITEM_KINDS[kind];
+  if (itemSpec && !itemId) throw new ApiError('INVALID_INPUT');
+
+  const bucket = mediaBucket(c, kind);
   const head = await headObject(c.env, bucket, key);
-  if (!head.exists) throw new ApiError('NOT_FOUND');
-  if (head.size > 50 * 1024 * 1024) throw new ApiError('INVALID_INPUT');
+  if (!head.exists) throw new ApiError('NOT_FOUND', { message_ar: 'الملف مش موجود في التخزين. ارفع الملف تاني.' });
+  if (head.size > 50 * 1024 * 1024) throw new ApiError('INVALID_INPUT', { message_ar: 'حجم الملف أكبر من 50 ميجا.' });
 
-  const patch = kind === 'video' ? { video_key: key } : { poster_key: key };
-  const { data, error } = await db.from('lessons').update(patch).eq('id', lessonId).select().single();
-  if (error || !data) throw new ApiError('NOT_FOUND');
-  await audit(c, actor.userId, 'lesson.media', lessonId, { kind, key, size: head.size });
-  return ok(c, { lesson: data });
+  if (!itemSpec) {
+    const patch = kind === 'video' ? { video_key: key } : { poster_key: key };
+    const oldKey = kind === 'video' ? lessonRow.video_key : lessonRow.poster_key;
+    const { data, error } = await db.from('lessons').update(patch).eq('id', lessonId).select().single();
+    if (error || !data) throw new ApiError('NOT_FOUND');
+    if (oldKey && oldKey !== key) await removeObject(c.env, bucket, oldKey);
+    await audit(c, actor.userId, 'lesson.media', lessonId, { kind, key, size: head.size });
+    return ok(c, { lesson: data });
+  }
+
+  const { data: item } = await db
+    .from(itemSpec.table)
+    .select('id, lesson_id, ' + itemSpec.column)
+    .eq('id', itemId as string)
+    .eq('lesson_id', lessonId)
+    .maybeSingle();
+  if (!item) throw new ApiError('NOT_FOUND');
+  const oldKey = (item as unknown as Record<string, unknown>)[itemSpec.column] as string | null;
+  const { error } = await db
+    .from(itemSpec.table)
+    .update({ [itemSpec.column]: key })
+    .eq('id', itemId as string)
+    .eq('lesson_id', lessonId);
+  if (error) throw new ApiError('INTERNAL');
+  if (oldKey && oldKey !== key) await removeObject(c.env, bucket, oldKey);
+  await audit(c, actor.userId, 'lesson.media', lessonId, { kind, item_id: itemId, key, size: head.size });
+  return ok(c, { item: { id: itemId, kind, key } });
 });
 
 // ---- payments ----
@@ -419,6 +513,37 @@ adminRoutes.patch('/settings', async (c: Ctx) => {
   if (error || !data) throw new ApiError('INTERNAL');
   await audit(c, actor.userId, 'settings.update', 'app_settings', patch);
   return ok(c, { settings: data });
+});
+
+// POST /api/admin/account/password — تغيير باسورد حساب الأدمن الحالي
+adminRoutes.post('/account/password', async (c: Ctx) => {
+  const actor = staff(c);
+  const body = (await c.req.json().catch(() => null)) as Record<string, unknown> | null;
+  const current = typeof body?.current_password === 'string' ? body.current_password : '';
+  const next = typeof body?.new_password === 'string' ? body.new_password : '';
+  if (!current) throw new ApiError('INVALID_INPUT', { message_ar: 'أدخل الباسورد الحالي.' });
+  if (next.length < 8 || next.length > 72) {
+    throw new ApiError('INVALID_INPUT', { message_ar: 'الباسورد الجديد لازم يكون من 8 لـ 72 حرف.' });
+  }
+
+  const db = svc(c);
+  const { data: userData, error: userErr } = await db.auth.admin.getUserById(actor.userId);
+  const email = userData?.user?.email;
+  if (userErr || !email) throw new ApiError('INTERNAL');
+
+  // تحقق من الباسورد الحالي بتسجيل دخول عند سوبابيز
+  const verify = await fetch(`${c.env.SUPABASE_URL}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', apikey: c.env.SUPABASE_SERVICE_ROLE_KEY },
+    body: JSON.stringify({ email, password: current }),
+  });
+  if (!verify.ok) throw new ApiError('INVALID_INPUT', { message_ar: 'الباسورد الحالي غلط.' });
+
+  const { error: updErr } = await db.auth.admin.updateUserById(actor.userId, { password: next });
+  if (updErr) throw new ApiError('INTERNAL');
+  await db.from('profiles').update({ must_change_password: false }).eq('id', actor.userId);
+  await audit(c, actor.userId, 'account.password_change', actor.userId, {});
+  return ok(c, { changed: true });
 });
 
 // POST /api/admin/plans (upsert)
